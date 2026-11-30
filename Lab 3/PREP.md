@@ -10,6 +10,7 @@
 | `RL_LAB_3.ipynb` | The notebook: FrozenLake, policy evaluation (exact, MC, TD), SARSA, Q-learning and offline Q-learning. |
 | `SOLUTION.md` | What we changed in the code, the results, and why it works. |
 | `PREP.md` | This file: what to say and what you might be asked. |
+| `STUDY_GUIDE.md` | Reward, return and value from scratch, all methods explained simply, every real value in this lab, Q&A per cell, glossary and cheat sheet. |
 
 ### The concepts in everyday words
 

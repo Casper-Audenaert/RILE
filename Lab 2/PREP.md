@@ -10,6 +10,7 @@
 | `RL_LAB_2.ipynb` | The notebook: the grid, the two fixed policies, the simulator and value iteration. |
 | `SOLUTION.md` | What we changed in the code, the results, and why it works. |
 | `PREP.md` | This file: what to say and what you might be asked. |
+| `STUDY_GUIDE.md` | Reward, return and value from scratch, every real value in this lab, Q&A per cell, glossary and cheat sheet. |
 
 ### The concepts in everyday words
 
@@ -85,6 +86,28 @@ for i in range(5): print(' '.join(pi_opt[(i, j)] for j in range(5)))
 - Optimal policy: only R and D moves.
 
 ## 5. Likely questions and answers
+
+**What are reward, return and value? (asked in the first session)**
+
+They are three levels of the same thing: one hop, one episode, and the average over many episodes.
+
+| | What it is | In this lab | Example |
+|---|---|---|---|
+| **Reward** r | The score for **one step**. | −1 for every transmission, 0 once the packet is at (4,4). | Each hop: −1. |
+| **Return** G | The sum of the rewards over **one whole episode** (one delivery). With γ = 1: G = r₁ + r₂ + … | −(number of hops this delivery took). It changes from run to run because the links are random. | One Always-Right delivery from (0,0) might take 150 hops, giving G = −150; the next one 260 hops, G = −260. |
+| **Value** V^π(s) | The **expected (average) return** if you start in s and follow policy π: V^π(s) = E[G \| s₀ = s]. | −(average number of hops to deliver). One number per router, shown in the heatmaps. | V(0,0): Always-Right ≈ −196, Always-Down ≈ −203, optimal ≈ −10. |
+
+How they connect in the notebook:
+- **Reward** is what the environment hands out (`env.reward`, the −1 per step).
+- **Return** is what one simulation prints as `total_reward` (Task 3 Parts 1–2).
+- **Value** is what Task 2 computes exactly with the linear system, what Task 3 Part 4 estimates by averaging many returns (Monte Carlo), and what Task 4 maximises (value iteration).
+
+What they are for:
+- The reward defines **the goal**: −1 per hop means "deliver in as few hops as possible".
+- The return measures **how one attempt went**.
+- The value lets us **compare policies and states** without luck getting in the way: higher (closer to 0) is better. The optimal policy is the one with the highest value in every state.
+
+One-line answer: "Reward is −1 per hop. Return is the total of one delivery, so minus its number of hops. Value is the average return from a state, so minus the expected number of hops; for example, −196 from (0,0) for Always-Right and −10 for the optimal policy."
 
 **What are the states, actions, transitions and rewards?**
 - **States:** the router holding the packet, 25 in total. (4,4) is absorbing.
