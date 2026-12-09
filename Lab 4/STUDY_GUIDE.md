@@ -1,13 +1,111 @@
 # Lab 4 study guide: Mountain Car and linear function approximation from start to finish
 
-Read it top to bottom once. After that, Part 6 (the cheat sheet) is enough for a quick refresh.
+Read it top to bottom once. After that, Part 6 (the cheat sheet) is enough for a quick refresh. **New to RL or short on time? Start with Part 0.** It explains everything in plain words with the real numbers from our run.
 
+0. The simple version: the concepts, how each part works, what every output means
 1. Reward, return and value in Mountain Car
 2. The methods explained simply: features, MC/TD with weights, tile coding, Sarsa
 3. What each value is in this lab (the real numbers)
 4. The notebook cell by cell, with the questions he could ask
 5. Glossary
 6. Cheat sheet
+
+---
+
+## Part 0. The simple version (start here)
+
+### 0.1 The big idea in one paragraph
+
+In Lab 3 the computer kept a **list** (a table) with one score per square of the map. In Mountain Car, the situation is "position and speed", and those can be *any* decimal number, so there are infinitely many situations. A list is impossible. Instead the computer learns a **formula**: "how good is this situation ≈ a weighted sum of some numbers describing it". The lab shows three things:
+1. The kind of formula you pick decides what it can learn.
+2. A formula only becomes accurate where the car actually drives.
+3. With a good formula, the car can teach itself to drive up the mountain.
+
+### 0.2 The concepts in plain words
+
+| Concept | Plain meaning | In this lab |
+|---|---|---|
+| Agent | The one making decisions | The driver of the car |
+| State | The situation right now | (position x, speed v) |
+| Action | What you can do | Push left / do nothing / push right |
+| Reward | Points for one step | Always **−1** per step, so you want to finish fast |
+| Return | Total points in one attempt | −(number of steps). 100 steps = −100; failure = −200 |
+| Episode | One attempt from start to finish | Ends at the flag or after 200 steps |
+| Policy | The driver's rule: "in this situation, do that" | "Always push right" (bad), "push with your motion" (good), the learned Sarsa policy (best) |
+| Value V(s) | "How many points can I still expect from here?" | −(steps still needed). **Closer to 0 = better** |
+| Q-value Q(s, a) | The same, but for one specific action | Used in Part 4 to choose the pedal |
+| Function approximation | Learn a formula instead of a list | v̂ = w₁·φ₁ + w₂·φ₂ + … |
+| Feature φ | A number that describes the situation | x, v, x², or "is the car in tile 37?" |
+| Weight w | The knob the computer turns while learning | 3, 6, 4096 or 3456 knobs, depending on the part |
+| Generalisation | Learning about one situation also changes nearby ones | Saves a lot of time, but can also spread mistakes |
+| Prediction | "How good is this fixed strategy?" | Parts 2 and 3 |
+| Control | "Find the best strategy" | Part 4 |
+| MC (Monte Carlo) | Play the whole attempt, then learn from the real total | Waits for the end, but uses the true score |
+| TD (temporal difference) | Learn after every step, using your own guess for the rest | Faster, but if your guesses are bad, it learns from bad guesses |
+| Tile coding | Lay many shifted grids over the map; each tile gets its own knob | A mosaic that can take any shape |
+| RMSE | The average size of the error (in steps) | 3 = almost perfect, 50 = very wrong |
+| Visitation | How often the car is in each situation | The heatmap |
+| ε-greedy | Usually do the best thing, sometimes something random to explore | ε goes from 0.2 down to 0.01 |
+
+### 0.3 How each part works, step by step
+
+**Part 1: try a dumb strategy.**
+1. Rule: "the flag is on the right, so always push right."
+2. Let the car drive for one attempt and record position and speed.
+3. **Result:** the car just rocks back and forth between −0.49 and −0.28 and never gets close to the flag (0.5). It fails in 100 of 100 attempts.
+4. **Why:** the engine is weaker than gravity on the slope. You must first go *away* from the flag (up the left hill) to build speed, like on a swing.
+
+**Part 2: estimate "how good is each situation" with a simple formula.**
+1. Take a good fixed strategy: "push in the direction you're already moving". It reaches the flag in 119 steps every time.
+2. Compute the **true answer** the slow way: put the car in 961 different situations (a 31 × 31 grid) and simply drive to see how many steps it takes. This is the "answer key".
+3. Let the computer learn a formula by watching 8000 attempts, with MC and with TD.
+   - **Raw formula** [1, x, v]: can only make a flat, tilted surface (a straight line in the plot).
+   - **Polynomial formula** [1, x, v, x², v², xv]: can only make a smooth bowl (a U-shape in the plot).
+4. Compare the formula with the answer key (RMSE).
+5. **Result:** both are bad (errors of 42 to 98 steps). The true answer looks like a **staircase**: one sudden jump for each extra swing the car needs. A line or U-shape cannot jump.
+
+**Part 3: a better formula, tile coding.**
+1. Put 16 grids of 16 × 16 tiles over the map, each grid shifted a little. That gives 4096 tiles, each with its own knob.
+2. Any situation falls into 16 tiles (one per grid). Its value = the sum of those 16 knobs.
+3. Learn with MC and TD again (10 000 attempts).
+4. **Result:** where the car actually drives, the formula is almost perfect (error 2.7 to 3.5 steps). Where it never drives, the knobs are never touched, stay at 0, and the formula says "0", which means "I don't know".
+
+**Part 4: let the car learn to drive (Sarsa).**
+1. Now the computer learns a score for every **pedal** in every situation (Q-values), again with tile coding.
+2. Each step: usually press the pedal with the best score, sometimes a random one (ε-greedy).
+3. After each step, nudge the knobs: "was this better or worse than I expected?"
+4. Repeat for 8000 attempts.
+5. **Result:** it discovers the swinging trick on its own and needs about **100 steps**, better than our hand-made strategy (119).
+
+### 0.4 What every output means, with our numbers
+
+| Output | What you see | What it means |
+|---|---|---|
+| Printed spaces | `Box([-1.2, -0.07], [0.6, 0.07])` and `Discrete(3)` | The state is 2 decimal numbers within those limits; there are 3 pedals |
+| Position plot (Part 1) | A wave that never reaches the red line at 0.5 | The car never gets to the flag |
+| Velocity plot (Part 1) | A tiny wave, at most ±0.009 | It never builds up real speed (max is 0.07) |
+| Phase plot (Part 1) | A **closed oval** | The car repeats the same rocking loop forever. A working strategy would make a **growing spiral** |
+| Naive video | The car rocks in the valley for 200 steps | Same as the plots: failure |
+| RMSE printout (Part 2) | Raw: MC 42.5, TD 98.1. Poly: MC 60.4, TD 42.0 | On average the formula is off by 42 to 98 steps. All bad |
+| Slice plot v = 0 (Part 2) | Black staircase (the truth) vs. straight lines (raw) and U-curves (poly) | The formula's shape is fixed by the features; it can never follow the jumps. MC poly even predicts **+27** at the goal, which is impossible (every value is negative) |
+| RMSE printout (Part 3) | Tile: MC 47.3, TD 47.5 | Looks no better… but this counts the whole map, including the 72% the car never visits |
+| Split RMSE (our extra analysis) | Visited: **2.7 / 3.5**. Never visited: 56 | Nearly perfect where it has data, clueless elsewhere |
+| Slice plots v0 = 0 and v0 = 0.05 (Part 3) | The coloured lines lie **on** the black line in some places and drop to **0** in others | Places on the line = the car went there. Places at 0 = never visited |
+| Heatmap (Part 3) | A bright **spiral** on a dark background | The path of the car: start in the middle, each swing wider, last arc fast to the right. Bright = often there, dark = never |
+| Log heatmap with lines (added) | The same spiral, easier to see, with the two slices drawn on it | Where a line crosses a bright part, the slice plot is accurate; where it crosses dark, the slice plot shows 0 |
+| Sarsa learning curve (Part 4) | Steps per attempt: starts at 200, the orange average drops 199 → 152 → 120 → 114 | It is learning. Lower = better. Failed attempts go from 40% to 0.2% |
+| Sarsa video | 108 steps: small push right, back up the left hill, one big swing to the flag | It discovered the swing trick by itself |
+| Greedy test table (added) | Naive 200 (0%), good 119 (100%), Sarsa **100.3 (100%)** | The learned strategy beats our hand-made one by about 19 steps |
+
+**How to read a value:** values are always negative here. −20 means "about 20 steps to go" (good situation). −130 means "about 130 steps, you need an extra swing" (bad situation). **0 never means "great"**: with tile coding it means "never been here".
+
+### 0.5 The story in five sentences
+
+1. Pushing straight at the goal fails; you have to swing.
+2. There are too many situations for a list, so we learn a formula.
+3. Simple formulas (line, U-shape) are too stiff to follow the staircase-shaped truth.
+4. Tile coding (a mosaic) is nearly perfect, but only where the car has actually been.
+5. With tile coding, Sarsa learns the swing trick on its own and beats our hand-made strategy (100 vs. 119 steps).
 
 ---
 

@@ -1,13 +1,110 @@
 # Lab 5 study guide: Deep RL on LunarLander from start to finish
 
-Read it top to bottom once. After that, Part 6 (the cheat sheet) is enough for a quick refresh.
+Read it top to bottom once. After that, Part 6 (the cheat sheet) is enough for a quick refresh. **New to RL or short on time? Start with Part 0.** It explains everything in plain words with the real numbers from our run.
 
+0. The simple version: the concepts, how each algorithm works, what every output means
 1. Reward, return and value in LunarLander (and CartPole)
 2. The three algorithms explained simply: DQN, A2C, PPO
 3. What each value is in this lab (the real numbers)
 4. The notebook cell by cell, with the questions he could ask
 5. Glossary
 6. Cheat sheet
+
+---
+
+## Part 0. The simple version (start here)
+
+### 0.1 The big idea in one paragraph
+
+A small spaceship has to land softly between two flags. The situation is described by **8 numbers** (position, speed, tilt, legs touching…), so there are far too many situations for a list, and making a tile mosaic for 8 dimensions would need far too many tiles. So we let a **neural network** learn the formula by itself. This is **deep RL**. The lab compares three ways of learning with a network (DQN, A2C, PPO) and asks: which learns fastest, which is steadiest, and which lands best?
+
+### 0.2 The concepts in plain words
+
+| Concept | Plain meaning | In this lab |
+|---|---|---|
+| State / observation | The 8 numbers the pilot sees | x, y, speed x, speed y, angle, turning speed, left leg down?, right leg down? |
+| Action | 4 buttons | 0 nothing, 1 left engine, **2 main engine**, 3 right engine |
+| Reward | Points for each step | Closer, slower and upright = plus; each leg on the ground +10; fuel costs a little; crash −100; coming to rest +100 |
+| Return | Total points in one attempt | **≥ 200 = a good landing ("solved")**. Random ≈ −193 |
+| Episode | One attempt | Ends at a crash, flying off-screen, coming to rest, or after 1000 steps |
+| Neural network | A flexible formula with thousands of knobs that finds its own patterns | Replaces Lab 4's tile coding |
+| Q-value | "How many points if I press this button now?" | What DQN learns |
+| Policy | "With what chance do I press each button?" | What A2C and PPO learn, e.g. main engine 80% |
+| Actor | The part that decides (the policy) | A2C, PPO |
+| Critic | The part that judges ("was that better than expected?") | A2C, PPO |
+| Advantage | Points you got minus points the critic expected | Positive → do it more often; negative → less |
+| Replay buffer | A diary of old experiences, re-read in random order | DQN, 50 000 memories |
+| Target network | A frozen copy of the network used to make the "correct answers" | DQN, refreshed every 50 steps |
+| Clipping | A speed limit: the policy may change at most 20% per update | PPO |
+| Off-policy | May learn from old experiences | DQN |
+| On-policy | Only learns from fresh experiences, then throws them away | A2C, PPO |
+| Exploration | Trying things you're not sure about | DQN: random button 10% of the time. A2C/PPO: pick buttons by their chances |
+| Deterministic test | After training: always press the best button, no randomness | All test scores in this lab |
+| Timestep | One frame of the game | DQN and PPO trained 200 000, A2C 1 000 000 |
+
+### 0.3 How each part works, step by step
+
+**Task 1: random pilot (the baseline).**
+1. Press random buttons.
+2. **Result:** crashes every time, after about 90 steps, with **−193** points on average. 0% good landings.
+3. **Why it's there:** it is the "zero point". Any learning should beat this.
+
+**Task 2: DQN, "the scorekeeper".**
+1. The network looks at the 8 numbers and gives a score to each of the 4 buttons.
+2. Press the highest-scoring button (or, at first, often a random one; randomness drops from 100% to 10%).
+3. Write every experience in the diary (replay buffer).
+4. Every 4 steps, take 512 random pages from the diary and adjust the scores toward "reward + best score of the next situation".
+5. The "correct answers" come from a frozen copy of the network, refreshed every 50 steps, so the target doesn't move while you aim.
+6. **Result:** learns **fastest**; test score **232** (83% good landings).
+
+**Task 3: PPO, "the player with a careful coach".**
+1. The network gives a **chance** for each button, and a second head (the critic) guesses how many points to expect.
+2. Play 8192 steps with those chances.
+3. For each step, compute the advantage: better or worse than the critic expected?
+4. Go over those 8192 steps **40 times**, making good actions more likely and bad ones less likely, **but never more than 20% change** (clipping).
+5. Throw the data away and play again.
+6. **Result:** slow start, then the **steadiest**; test score **235** (90%), the smallest spread.
+
+**Task 4: A2C, "the player with a coach" (no speed limit).**
+1. Same actor and critic idea as PPO.
+2. Play only 200 steps, do **one** update, throw the data away, repeat.
+3. No speed limit, small batches, so each update is noisy.
+4. **Result:** the **shakiest**, even with 5× more practice (1 million steps); test score **157** (59%).
+
+**Task 5: head-to-head.** All three tested again on 100 new attempts: DQN 226 (79%), PPO 226 (85%), A2C 163 (62%). Same picture.
+
+**Task 6: CartPole (balance a stick on a cart).** An easy game: 4 numbers, 2 buttons, +1 per step, max 500. All three get a perfect **500**. But during training DQN was the shaky one here. **The "best" method depends on the game.**
+
+### 0.4 What every output means, with our numbers
+
+| Output | What you see | What it means |
+|---|---|---|
+| Step-by-step printout (Task 1) | Each step: the 8 numbers, the action, the reward | You can read the situation: e.g. y = 1.4 means high up; legs = 0 0 means not touching the ground |
+| Random statistics | −193.03 ± 115.39, 90.1 steps, 0% | Average score, how much it varies (±), how long attempts last, how often it lands well |
+| Random video | The lander tumbles and crashes 5 times | The baseline: no skill at all |
+| Progress prints during training | Every 10 000 steps: the average of the last 100 attempts | A live score of how training is going. Includes the random exploring, so it is lower than the test |
+| Evaluation print after training | e.g. DQN 232.29 ± 77.13, 342 steps, 83% | Average test score; the ± is how **consistent** it is (smaller = more reliable); % = good landings |
+| **Plot 1: reward per episode** | Blue dots = each attempt, orange line = average | Going **up** = learning. Above 200 = good landings. Big up-and-down = unstable |
+| **Plot 2: length per episode** | Number of steps per attempt | **Short (≈ 100)** = crashing fast. **Very long (1000)** = **hovering**: it learned "don't crash" but not "land". **Medium (≈ 200–400)** = proper landings |
+| **Plot 3: loss** | How wrong the network's guesses are | Roughly going down = the guesses improve. Spikes are normal (a sudden crash surprises it). A2C's spikes go up to ≈ 3400: very noisy learning |
+| DQN curves | Fast rise: around 0 at 65k steps, above 200 at 115k; a hovering phase; a dip; ends ≈ 239 | Fast learner, but with wobbles |
+| PPO curves | Slow, smooth climb; hovering phase; jumps to ≈ 230 at the very end | Slow but steady |
+| A2C curves | Climbs to ≈ 150 by 300k, then bounces between 100 and 200 for 700k steps | Never settles: unstable |
+| DQN video | Fast, straight to the centre of the pad, then keeps fidgeting with the side engines until the 1000-step limit (140 points) | It lands, but never "rests", so it misses the +100 bonus |
+| PPO video | Slow, careful descent, lands at the edge of the pad, keeps correcting (101 points, time limit) | Careful style, also never fully rests |
+| A2C video | 4 attempts: −46, 22, 239, 292 | Hit or miss: two bad landings, two perfect ones |
+| Task 5 table | DQN 226 ± 73 (79%), PPO 226 ± 59 (85%), A2C 163 ± 119 (62%) | DQN and PPO are equally good on average; PPO is more consistent (smaller ±) |
+| CartPole table | All three 500 ± 0, 100% | Easy game: everyone is perfect at the end. Differences only show **during** training |
+
+**Why is the test score higher than the training curve?** During training the agent deliberately does random things to explore (DQN 10% random buttons, PPO/A2C pick buttons by chance). In the test it always presses its best button.
+
+### 0.5 The story in five sentences
+
+1. The spaceship has too many situations for a list or a mosaic, so a neural network learns the formula.
+2. DQN scores every button and keeps a diary of old experiences: it learns fastest.
+3. A2C has a player and a coach, but its updates are small and noisy: it is the shakiest.
+4. PPO is A2C with a speed limit on change: slower to start, but the most reliable.
+5. On an easy game (CartPole) all three are perfect, so which method is best depends on the problem.
 
 ---
 
